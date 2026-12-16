@@ -1,17 +1,16 @@
-﻿using System.Linq;
-using System.Security.Cryptography.X509Certificates;
+﻿
 
+
+using SistemaDePizzaria;
 
 public interface IPagamento
 {
     decimal CalcularTotal(decimal valorBase);
 }
 
-
 public record Pizza(string Nome, decimal Preco, string Tamanho);
 
 public record Pedido(int Id, string Cliente, string Bairro);
-
 
 public class PagamentoPix : IPagamento
 {
@@ -21,15 +20,13 @@ public class PagamentoPix : IPagamento
     }
 }
 
-
 public class PagamentoCartao : IPagamento
 {
     public decimal CalcularTotal(decimal valorBase)
     {
-        return  valorBase * 1.05m;
+        return valorBase * 1.05m;
     }
 }
-
 
 public class Caixa
 {
@@ -39,9 +36,9 @@ public class Caixa
         _pagamento = pagamento;
     }
 
-    public decimal FecharPedido(decimal valorPizza, decimal taxaEntrega)
+    public decimal FecharPedido(decimal valorPizza, decimal entrega)
     {
-        var total = _pagamento.CalcularTotal(valorPizza + taxaEntrega);
+        var total = _pagamento.CalcularTotal(valorPizza + entrega);
         return total;
     }
 
@@ -52,17 +49,16 @@ public class Caixa
     }
 }
 
-
-public class PizzaNaoEncontradaException : Exception 
+public class PizzaNaoEncontradaException : Exception
 {
-    public PizzaNaoEncontradaException(string mensagem) : base(mensagem) { }
+    public PizzaNaoEncontradaException (string msg) : base(msg) { }
 }
 
 public class Program
 {
     static void Main()
     {
-        //Usando o Dictionary para criar uma lista de Sabores de Pizza
+        
         var cardapio = new Dictionary<string, Pizza>
         {
             {"P01", new Pizza ("Mussarela", 49m, "Grande" ) },
@@ -87,19 +83,21 @@ public class Program
             {"P20", new Pizza("Alho Porô", 30m, "Média")},
         };
 
-        //Usando o Queue-Enqueue para começar os pedidos
+        
         var filaDePedidos = new Queue<Pedido>();
-        filaDePedidos.Enqueue(new Pedido(01, "Paulo", "Jd São José"));
+        filaDePedidos.Enqueue(new Pedido(01, "Paulo", "Jd. São José"));
         filaDePedidos.Enqueue(new Pedido(02, "Laura", "Nova Poá"));
 
         Console.WriteLine("=== SISTEMA DE PEDIDOS ===");
         Console.WriteLine();
+
         foreach(var i in cardapio)
         {
             Console.WriteLine($" - Sabor: {i.Value.Nome} | Preço: {i.Value.Preco}");
         }
 
         Console.WriteLine();
+
         Console.WriteLine("=== COZINHA ===");
         Console.WriteLine();
 
@@ -107,12 +105,12 @@ public class Program
         Console.WriteLine($" Preparando a pizza para {pedidoEmPreparo.Cliente} | Bairro: {pedidoEmPreparo.Bairro}");
         Console.WriteLine();
 
-
-        Console.WriteLine("=== Pizzas Médias ===");
+        Console.WriteLine("=== PIZZAS MÉDIAS ===");
         var pizzasMedia = cardapio.Values.Where(p => p.Tamanho == "Média" && p.Preco < 30m).ToList();
+        Console.WriteLine();
         foreach(var m in pizzasMedia)
         {
-            Console.WriteLine($" - As pizzas Médias são: {m.Nome} ");
+            Console.WriteLine($" - As pizzas Médias são: {m.Nome}");
         }
         Console.WriteLine();
 
@@ -121,7 +119,7 @@ public class Program
         Console.WriteLine();
 
         var finalizandoPedido = new Caixa(new PagamentoPix());
-        decimal valor = finalizandoPedido.FecharPedido(45m,  taxa);
+        decimal valor = finalizandoPedido.FecharPedido(45m, taxa);
         Console.WriteLine($"Total a pagar no Pix: R$ {valor:F2}");
         Console.WriteLine();
 
@@ -130,7 +128,7 @@ public class Program
             var pizzaInvalida = BuscarPizza("P99", cardapio);
             Console.WriteLine("Achou: " + pizzaInvalida.Nome);
         }
-        catch(PizzaNaoEncontradaException ex)
+        catch (PizzaNaoEncontradaException ex)
         {
             Console.WriteLine("Erro do Sistema: " + ex.Message);
         }
@@ -139,30 +137,63 @@ public class Program
 
         decimal? cupomDesconto = 10m;
         decimal valorComCupom = finalizandoPedido.FecharPedido(45m, taxa, cupomDesconto);
-        Console.WriteLine($"Total a pagar no Pix com Cupom: R$: {valorComCupom: F2}");
+        Console.WriteLine($"Total a pagar no Pix com Cupom: R$: {valorComCupom:F2}");
 
-        Console.ReadKey();
+        static void NotificarCliente(Pedido pedido, Action<string> canalDeNotificacao)
+        {
+            string mensagem = $"Olá {pedido.Cliente}, sua pizza do pedido {pedido.Id} está pronta!" ;
+            canalDeNotificacao(mensagem);
+        }
+
+        NotificarCliente(pedidoEmPreparo, msg => Console.WriteLine("📱 WhatsApp: " + msg));
+
+        using (var db = new PizzariaDbContext())
+        {
+            db.Database.EnsureCreated();
+
+            var pedidoParaSalvar = new PedidoSalvo
+            {
+                Cliente = pedidoEmPreparo.Cliente,
+                Bairro = pedidoEmPreparo.Bairro,
+                Total = valorComCupom
+            };
+
+            db.Pedidos.Add(pedidoParaSalvar);
+            db.SaveChanges();
+
+
+            var pedidosDoBanco = db.Pedidos.ToList();
+
+            Console.WriteLine("\n=== PEDIDOS SALVOS NO BANCO ===");
+            foreach (var p in pedidosDoBanco)
+            {
+                Console.WriteLine($"ID: {p.Id} | Cliente: {p.Cliente} | Bairro: {p.Bairro} | Total: R$ {p.Total:F2}");
+            }
+
+            Console.ReadKey();
+        }
     }
 
     public static decimal CalcularTaxaDeEntrega(string bairro)
     {
         return bairro switch
         {
-            "Jd São José" => 5m,
+            "Jd. São José" => 5m,
             "Nova Poá" => 8m,
-            "Centro" => 0m ,
+            "Centro" => 0m,
             _ => 12m
         };
     }
 
     public static Pizza BuscarPizza(string codigo, Dictionary<string, Pizza> cardapio)
     {
-        if(cardapio.TryGetValue(codigo, out Pizza pizzaEncontrada))
+        if (cardapio.TryGetValue(codigo, out Pizza pizzaEncontrada))
         {
             return pizzaEncontrada;
         }
 
-        throw new PizzaNaoEncontradaException($"A pizza de código {codigo} não existe no cardaz");
+        throw new PizzaNaoEncontradaException($"A pizza de código {codigo} não existe no cardápio.");
     }
+
    
 }
