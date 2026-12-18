@@ -20,6 +20,13 @@ public class PagamentoPix : IPagamento
     }
 }
 
+public class PagamentoDinheiro : IPagamento
+{
+    public decimal CalcularTotal(decimal valorBase)
+    {
+        return valorBase;
+    }
+}
 public class PagamentoCartao : IPagamento
 {
     public decimal CalcularTotal(decimal valorBase)
@@ -123,6 +130,11 @@ public class Program
         Console.WriteLine($"Total a pagar no Pix: R$ {valor:F2}");
         Console.WriteLine();
 
+        var novoPedido = new Caixa(new PagamentoDinheiro());
+        decimal valor2 = novoPedido.FecharPedido(45m, taxa);
+        Console.WriteLine($"Total a pagar no Dinheiro: R${valor2:F2}");
+        Console.WriteLine();
+
         try
         {
             var pizzaInvalida = BuscarPizza("P99", cardapio);
@@ -170,6 +182,35 @@ public class Program
                 Console.WriteLine($"ID: {p.Id} | Cliente: {p.Cliente} | Bairro: {p.Bairro} | Total: R$ {p.Total:F2}");
             }
 
+
+            var pedidoAlterar = db.Pedidos.FirstOrDefault(p => p.Id == 1);
+            if(pedidoAlterar != null)
+            {
+                pedidoAlterar.Bairro = "Centro";
+                pedidoAlterar.Total = 50m;
+                db.SaveChanges();
+            }
+
+            var pedidoRemover = db.Pedidos.FirstOrDefault(p => p.Id == 2);
+            if(pedidoRemover != null)
+            {
+                db.Pedidos.Remove(pedidoRemover);
+                db.SaveChanges();
+            }
+
+
+            var pedidoRemover2 = db.Pedidos.FirstOrDefault(p => p.Id == 3);
+            if (pedidoRemover2 != null)
+            {
+                db.Pedidos.Remove(pedidoRemover2);
+                db.SaveChanges();
+            }
+            var pedidosAtualizados = db.Pedidos.ToList();
+            Console.WriteLine("\n=== APÓS UPDATE E DELETE ===");
+            foreach(var p in pedidosAtualizados)
+            {
+                Console.WriteLine($"ID: {p.Id} | Cliente: {p.Cliente} | Bairro: {p.Bairro} | Total: R$ {p.Total:F2}");
+            }
             Console.ReadKey();
         }
     }

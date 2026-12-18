@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="SistemaDePizzaria.Tests/SistemaDePizzaria.Tests.csproj" Id="758eb2dc-214f-427d-a3d5-72d0f4a474b6" />
   <Project Path="SistemaDePizzaria/SistemaDePizzaria.csproj" />
 </Solution>
